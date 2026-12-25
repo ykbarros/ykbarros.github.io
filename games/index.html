@@ -43,16 +43,18 @@
   .status{display:flex;align-items:center;gap:6px;min-height:40px;margin-bottom:6px}
   .status p{margin:0 auto 0 0;font-size:14px;color:var(--ink-dim)}
   .plain{min-height:40px;padding:0 10px;border:0;background:none;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+  section{margin-bottom:18px}
+  section h2{margin:0 0 7px;font-size:15px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px;margin:0;padding:0;list-style:none}
   .grid li{display:flex}
   .card{flex:1;padding:11px 14px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:inherit;text-decoration:none}
   .card:hover,.picked .card{border-color:var(--c)}
   .picked .card{box-shadow:0 0 0 2px var(--c)}
   .card div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px}
-  .card h2{margin:0;font:900 17px/1.35 var(--display);letter-spacing:-.01em;color:var(--c)}
+  .card h3{margin:0;font:900 17px/1.35 var(--display);letter-spacing:-.01em;color:var(--c)}
   .card span{font-size:13px;font-weight:700}
   .card p{margin:2px 0 0;color:var(--ink-dim);font-size:14px;line-height:1.4}
-  .none{padding:16px;border:1px dashed var(--line);border-radius:14px;color:var(--ink-dim)}
+  .none{margin:0;padding:16px;border:1px dashed var(--line);border-radius:14px;color:var(--ink-dim)}
   @media (prefers-reduced-motion:no-preference){.picked{animation:pop .35s ease-out}@keyframes pop{50%{transform:scale(1.03)}}}
 </style>
 </head>
@@ -64,7 +66,7 @@
     <details class="dd" data-f="mode"><summary><span></span></summary><div class="menu list"></div></details>
   </div>
   <div class="status"><p id="count" aria-live="polite"></p><button type="button" class="plain" id="clear"></button><button type="button" class="plain" id="pick"></button></div>
-  <ul class="grid" id="grid"></ul>
+  <div id="grid"></div>
   <noscript>
     <p><a href="/nunchi/">Nunchi</a>, <a href="/word-games/">Word Games</a>, <a href="/herd/">Herd</a>, <a href="/earworm/">Earworm</a>, <a href="/articulate/">Articulate!</a>, <a href="/color-match/">Color Match</a></p>
   </noscript>
@@ -81,33 +83,35 @@ const L = a => a[LANG === "ko" ? 1 : 0];
 const MANY = 13;   // the last button means "13 or more"
 
 /* To add a game, add a line here.
+   type:  the heading it goes under, from TYPES below.
    modes: how it can be played, with the fewest and most players for each. 99 means no upper limit. */
 const GAMES = [
-  { app: "nunchi", c: "#f5b301", name: ["Fun Facts", "TMI"], modes: { coop: [3, 12], teams: [4, 12] },
+  { app: "nunchi", c: "#f5b301", type: "room", name: ["Fun Facts", "TMI"], modes: { coop: [3, 12], teams: [4, 12] },
     text: ["Answer about yourselves in secret, then line up by your answers.", "나에 대한 질문에 몰래 답하고, 순서대로 줄을 서요."] },
-  { app: "nunchi", c: "#2fb7ff", name: ["Wavelength", "텔레파시"], modes: { coop: [2, 12], teams: [4, 12] },
+  { app: "nunchi", c: "#2fb7ff", type: "room", name: ["Wavelength", "텔레파시"], modes: { coop: [2, 12], teams: [4, 12] },
     text: ["Give a clue that points to the hidden spot on the dial.", "다이얼에 숨은 위치를 말 한마디로 알려 주세요."] },
-  { app: "nunchi", c: "#ff5c9d", name: ["Top Ten", "톱 텐"], modes: { coop: [3, 11], teams: [6, 11] },
+  { app: "nunchi", c: "#ff5c9d", type: "room", name: ["Top Ten", "톱 텐"], modes: { coop: [3, 11], teams: [6, 11] },
     text: ["Act out your secret number from 1 to 10.", "1부터 10까지, 내 비밀 숫자만큼 연기하세요."] },
-  { app: "word-games", c: "#ff8a3d", name: ["Just One", "단 하나"], modes: { coop: [2, 10] },
+  { app: "word-games", c: "#ff8a3d", type: "word", name: ["Just One", "단 하나"], modes: { coop: [2, 10] },
     text: ["Write one-word clues. Matching clues cancel out.", "한 단어로 힌트를 주세요. 겹치면 지워져요."] },
-  { app: "word-games", c: "#3ecf6e", name: ["So Clover!", "네 잎 클로버"], modes: { coop: [2, 8] },
+  { app: "word-games", c: "#3ecf6e", type: "word", name: ["So Clover!", "네 잎 클로버"], modes: { coop: [2, 8] },
     text: ["Link the words on your clover, then solve each other's.", "클로버의 단어들을 잇는 힌트를 쓰고, 서로 맞혀요."] },
-  { app: "word-games", c: "#b88aff", name: ["Medium", "찌찌뽕"], modes: { coop: [2, 10] },
+  { app: "word-games", c: "#b88aff", type: "word", name: ["Medium", "찌찌뽕"], modes: { coop: [2, 10] },
     text: ["Two words, two players. Type the word in between.", "두 단어 사이에 있는 말을 둘이 몰래 적어요."] },
-  { app: "herd", c: "#ff8fc7", name: ["Herd Mentality", "이심전심"], modes: { solo: [4, 20] },
+  { app: "herd", c: "#ff8fc7", type: "room", name: ["Herd Mentality", "이심전심"], modes: { solo: [4, 20] },
     text: ["Match the most popular answer to win a cow.", "가장 많이 나온 답을 쓰면 소를 받아요."] },
-  { app: "herd", c: "#2fd47a", name: ["Green Team Wins", "초록팀 우승"], modes: { solo: [3, 20] },
+  { app: "herd", c: "#2fd47a", type: "room", name: ["Green Team Wins", "초록팀 우승"], modes: { solo: [3, 20] },
     text: ["Pick the popular answer and stay on the Green Team.", "많이 나올 답을 골라 초록팀에서 버티세요."] },
-  { app: "articulate", c: "#ff6f61", name: ["Articulate!", "Articulate!"], modes: { teams: [4, 99] },
+  { app: "articulate", c: "#ff6f61", type: "word", name: ["Articulate!", "Articulate!"], modes: { teams: [4, 99] },
     text: ["Describe the word without saying it, against the clock.", "단어를 말하지 않고 시간 안에 설명하세요."] },
-  { app: "earworm", c: "#ff6b90", name: ["Split Second", "딱 1초"], modes: { solo: [1, 12] },
+  { app: "earworm", c: "#ff6b90", type: "music", name: ["Split Second", "딱 1초"], modes: { solo: [1, 12] },
     text: ["Hear one second of a hit, then name it.", "히트곡을 딱 1초 듣고 맞혀요."] },
-  { app: "earworm", c: "#2ee6c9", name: ["Timeline", "타임라인"], modes: { solo: [1, 8], teams: [4, 12], coop: [1, 12] },
+  { app: "earworm", c: "#2ee6c9", type: "music", name: ["Timeline", "타임라인"], modes: { solo: [1, 8], teams: [4, 12], coop: [1, 12] },
     text: ["Hear a hit and slot it into your timeline of years.", "노래를 듣고 맞는 연도 자리에 넣으세요."] },
-  { app: "color-match", c: "#c9cede", name: ["Color Match", "컬러 매치"], modes: { solo: [1, 1] },
+  { app: "color-match", c: "#c9cede", type: "memory", name: ["Color Match", "컬러 매치"], modes: { solo: [1, 1] },
     text: ["See a color, then rebuild it from memory.", "색을 보고 기억만으로 다시 맞춰요."] }
 ];
+const TYPES = { room: ["Read the room", "눈치 게임"], word: ["Word games", "단어 게임"], music: ["Music", "음악 게임"], memory: ["Memory", "기억력 게임"] };   // in this order on the page
 const MODE = { coop: ["Co-op", "협동"], teams: ["Teams", "팀전"], solo: ["Free-for-all", "개인전"] };
 
 let F = { n: [], mode: [] }, picked = -1;
@@ -124,22 +128,25 @@ function people(g) {
   const r = Object.values(g.modes), a = Math.min(...r.map(x => x[0])), b = Math.max(...r.map(x => x[1]));
   return b === 1 ? L(["1 player", "1명"]) : (b === 99 ? L([`${a}+`, `${a}명 이상`]) : L([`${a}–${b}`, `${a}~${b}명`])) + " · " + modesFor(g).map(m => L(MODE[m])).join(", ");
 }
-const card = (g, i) => `<li id="g${i}" style="--c:${g.c}"${i === picked ? ' class="picked"' : ""}><a class="card" href="/${g.app}/"><div><h2>${L(g.name)}</h2><span>${people(g)}</span></div><p>${L(g.text)}</p></a></li>`;
+const card = (g, i) => `<li id="g${i}" style="--c:${g.c}"${i === picked ? ' class="picked"' : ""}><a class="card" href="/${g.app}/"><div><h3>${L(g.name)}</h3><span>${people(g)}</span></div><p>${L(g.text)}</p></a></li>`;
 function draw() {
   document.documentElement.lang = LANG; document.title = L(["Games", "게임"]);
   $("#h1").textContent = L(["Games", "게임"]);
   $(".lang").innerHTML = `<button type="button" data-lang="en" lang="en" aria-pressed="${LANG === "en"}">EN</button><button type="button" data-lang="ko" lang="ko" aria-pressed="${LANG === "ko"}">한국어</button>`;
   const ns = [...F.n].sort((a, b) => a - b).map(num).join(", ");
-  $("[data-f=n] span").textContent = ns ? L([`${ns} ${ns === "1" ? "player" : "players"}`, `${ns}명`]) : L(["How many?", "몇 명이에요?"]);
-  $("[data-f=mode] span").textContent = F.mode.map(m => L(MODE[m])).join(", ") || L(["How to play?", "어떻게 할까요?"]);
+  $("[data-f=n] span").textContent = ns ? L([`${ns} ${ns === "1" ? "player" : "players"}`, `${ns}명`]) : L(["How many?", "인원"]);
+  $("[data-f=mode] span").textContent = F.mode.map(m => L(MODE[m])).join(", ") || L(["How to play?", "게임 방식"]);
   $(".nums").innerHTML = Array.from({ length: MANY }, (_, i) => btn("n", i + 1, num(i + 1))).join("");
   $(".list").innerHTML = Object.keys(MODE).map(k => btn("mode", k, L(MODE[k]))).join("");
   document.querySelectorAll(".dd").forEach(d => d.classList.toggle("set", F[d.dataset.f].length > 0));
   const hit = GAMES.map((g, i) => [g, i]).filter(x => match(x[0]));
   $("#count").textContent = hit.length === 1 ? L(["1 game fits", "딱 맞는 게임 1개"]) : L([`${hit.length} games fit`, `할 수 있는 게임 ${hit.length}개`]);
   $("#clear").textContent = L(["Clear", "초기화"]); $("#clear").hidden = !F.n.length && !F.mode.length;
-  $("#pick").textContent = L(["Pick for us", "골라 주세요"]); $("#pick").hidden = hit.length < 2;
-  $("#grid").innerHTML = hit.map(x => card(...x)).join("") || `<li class="none">${L(["No game fits all of that. Try fewer choices.", "조건에 다 맞는 게임이 없어요. 몇 개만 골라 보세요."])}</li>`;
+  $("#pick").textContent = L(["Pick for us", "랜덤 추천"]); $("#pick").hidden = hit.length < 2;
+  $("#grid").innerHTML = Object.keys(TYPES).map(t => {
+    const c = hit.filter(x => x[0].type === t).map(x => card(...x)).join("");
+    return c && `<section><h2>${L(TYPES[t])}</h2><ul class="grid">${c}</ul></section>`;
+  }).join("") || `<p class="none">${L(["No game fits all of that. Try fewer choices.", "조건에 다 맞는 게임이 없어요. 몇 개만 골라 보세요."])}</p>`;
   try { sessionStorage.setItem("kb.games2", JSON.stringify(F)); } catch (e) {}
 }
 const shut = but => document.querySelectorAll(".dd[open]").forEach(d => { if (d !== but) d.open = false; });
