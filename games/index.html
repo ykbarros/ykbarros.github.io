@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Games</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0e16">
+<meta name="description" content="Twelve phone games. Pick how many people are playing and see which ones fit.">
+<link rel="icon" href="/assets/images/favicon.ico">
+<style>
+  :root{
+    --ground:#0d0e16;--panel:#171a2b;--line:rgba(255,255,255,.12);
+    --ink:#f4f5fb;--ink-dim:#b0b6ce;--off:#2b3049;--accent:#ffb000;
+    --display:"Arial Black","Helvetica Neue Bold","Helvetica Neue",Helvetica,Arial,sans-serif;
+    --body:"Helvetica Neue",Helvetica,Arial,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 var(--body);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+  :lang(ko) body,body:lang(ko){word-break:keep-all;overflow-wrap:anywhere}
+  main{max-width:980px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+  button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  h1{margin:0;font:900 clamp(38px,11vw,60px)/1.05 var(--display);letter-spacing:-.03em}
+  .lang{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px;flex:none}
+  .lang button{min-width:44px;min-height:38px;padding:0 12px;border:0;border-radius:999px;background:none;color:var(--ink-dim);font-size:13px;font-weight:700}
+  .lang button[aria-pressed=true]{background:var(--ink);color:var(--ground)}
+  fieldset{border:0;margin:18px 0 0;padding:0;min-width:0}
+  legend{padding:0;margin-bottom:9px;font-weight:700}
+  .nums{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;max-width:520px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .nums button,.chips button{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-weight:700}
+  .nums button{padding:0;font-size:16px}
+  .chips button{padding:8px 14px;font-size:15px}
+  .nums button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#17120a}
+  .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0 4px;padding:8px 0;min-height:60px;position:sticky;bottom:0;background:var(--ground);z-index:1}
+  .bar h2{margin:0;font-size:20px}
+  .bar div{display:flex;gap:8px}
+  .plain{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:none;font-size:15px;font-weight:700}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px;margin:0;padding:0;list-style:none}
+  .grid li{display:flex}
+  .card{flex:1;display:flex;flex-direction:column;gap:10px;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:inherit;text-decoration:none}
+  .card:hover,.picked .card{border-color:var(--c)}
+  .picked .card{box-shadow:0 0 0 2px var(--c)}
+  .card h3{margin:0;font:900 23px/1.15 var(--display);letter-spacing:-.02em;color:var(--c)}
+  .card p{margin:0;color:var(--ink-dim);font-size:15px}
+  .card .how{color:var(--ink);font-weight:700}
+  .card .where{margin-top:auto;font-size:14px}
+  .pips{display:grid;grid-template-columns:repeat(13,1fr);gap:3px}
+  .pips i{height:22px;border-radius:5px;background:var(--off);color:#8890b0;font:700 11px/22px var(--body);text-align:center}
+  .pips .on{background:var(--c);color:#0d0e16}
+  .pips .me{outline:2px solid var(--ink);outline-offset:1px}
+  .none{padding:22px;border:1px dashed var(--line);border-radius:18px;color:var(--ink-dim)}
+  @media (prefers-reduced-motion:no-preference){.picked{animation:pop .35s ease-out}@keyframes pop{50%{transform:scale(1.03)}}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1 id="h1"></h1><div class="lang" role="group" aria-label="Language / 언어"></div></div>
+  <div id="filters"></div>
+  <div class="bar"><h2 id="count" aria-live="polite"></h2><div><button class="plain" id="clear"></button><button class="plain" id="pick"></button></div></div>
+  <ul class="grid" id="grid"></ul>
+  <noscript>
+    <p><a href="/nunchi/">Nunchi</a>, <a href="/word-games/">Word Games</a>, <a href="/herd/">Herd</a>, <a href="/earworm/">Earworm</a>, <a href="/articulate/">Articulate!</a>, <a href="/color-match/">Color Match</a></p>
+  </noscript>
+</main>
+<script>
+/* Every game on this site shares the "kb.lang" setting. ?lang=ko or ?lang=en overrides it. */
+let LANG = (() => {
+  const ok = v => v === "ko" || v === "en";
+  const q = new URLSearchParams(location.search).get("lang");
+  let s = null; try { s = localStorage.getItem("kb.lang"); } catch (e) {}
+  return ok(q) ? q : ok(s) ? s : "en";
+})();
+const L = a => a[LANG === "ko" ? 1 : 0];
+const MANY = 13;   // the last button means "13 or more"
+
+/* To add a game, add a line here.
+   modes: how it can be played, with the fewest and most players for each. 99 means no upper limit.
+   fits:  which "Who's playing?" buttons it shows up under. */
+const APP = {
+  nunchi: ["Nunchi", "눈치"], "word-games": ["Word Games", "단어 게임"], herd: ["Herd", "Herd"],
+  earworm: ["Earworm", "Earworm"], articulate: null, "color-match": null
+};
+const GAMES = [
+  { app: "nunchi", c: "#f5b301", name: ["Fun Facts", "TMI"], modes: { coop: [3, 12], teams: [4, 12] }, fits: ["new", "close", "mix"],
+    text: ["Answer questions about yourselves in secret, then line up by your answers.", "나에 대한 질문에 몰래 답한 다음, 서로의 답을 짐작해서 순서대로 줄을 서요."] },
+  { app: "nunchi", c: "#2fb7ff", name: ["Wavelength", "텔레파시"], modes: { coop: [2, 12], teams: [4, 12] }, fits: ["new", "close", "mix"],
+    text: ["Give a clue that points to the hidden spot on the dial.", "다이얼에 숨은 위치를 말 한마디로 알려 주세요."] },
+  { app: "nunchi", c: "#ff5c9d", name: ["Top Ten", "톱 텐"], modes: { coop: [3, 11], teams: [6, 11] }, fits: ["close", "family", "mix"],
+    text: ["Act out a theme to match your secret number from 1 to 10.", "1부터 10까지 비밀 숫자를 받고, 그 숫자만큼 주제를 연기하세요."] },
+  { app: "word-games", c: "#ff8a3d", name: ["Just One", "단 하나"], modes: { coop: [2, 10] }, fits: ["new", "family", "quiet"],
+    text: ["Write a one-word clue for the guesser. Matching clues cancel out.", "술래에게 한 단어로 힌트를 주세요. 다른 사람과 겹친 힌트는 지워져요."] },
+  { app: "word-games", c: "#3ecf6e", name: ["So Clover!", "네 잎 클로버"], modes: { coop: [2, 8] }, fits: ["close", "quiet"],
+    text: ["Write clues that link the words on your clover, then rebuild each other's.", "내 클로버의 단어들을 잇는 힌트를 쓰고, 서로의 클로버를 다시 맞춰요."] },
+  { app: "word-games", c: "#b88aff", name: ["Medium", "찌찌뽕"], modes: { coop: [2, 10] }, fits: ["close", "quiet"],
+    text: ["Two players see two words and secretly type the word that sits between them.", "두 사람이 두 단어 사이에 있는 단어를 몰래 적어요. 같은 말이 나올까요?"] },
+  { app: "herd", c: "#ff8fc7", name: ["Herd Mentality", "이심전심"], modes: { solo: [4, 20] }, fits: ["new", "family", "mix"],
+    text: ["Everyone answers in secret. Match the most popular answer to win a cow.", "같은 질문에 모두 몰래 답해요. 가장 많이 나온 답을 쓰면 소를 한 마리 받아요."] },
+  { app: "herd", c: "#2fd47a", name: ["Green Team Wins", "초록팀 우승"], modes: { solo: [3, 20] }, fits: ["new", "family", "mix"],
+    text: ["Pick the answer you think most people will give, and stay on the Green Team.", "가장 많이 나올 것 같은 답을 골라 초록팀에 들어가고, 계속 버티세요."] },
+  { app: "articulate", c: "#ff6f61", name: ["Articulate!", "Articulate!"], modes: { teams: [4, 99] }, fits: ["close", "family"],
+    text: ["Describe the word without saying it. Your team guesses against a 30-second timer.", "단어를 말하지 않고 설명하면 우리 팀이 30초 안에 맞혀요."] },
+  { app: "earworm", c: "#ff6b90", name: ["Split Second", "딱 1초"], modes: { solo: [1, 12] }, fits: ["music", "mix"],
+    text: ["Hear one second of a hit. Name the artist, the song and the year.", "히트곡을 딱 1초 듣고 가수, 제목, 연도를 맞혀요."] },
+  { app: "earworm", c: "#2ee6c9", name: ["Timeline", "타임라인"], modes: { solo: [1, 8], teams: [4, 12], coop: [1, 12] }, fits: ["music", "family", "mix"],
+    text: ["Hear a hit and slot it into your timeline of years.", "노래를 듣고 내 타임라인에서 맞는 연도 자리에 넣으세요."] },
+  { app: "color-match", c: "#c9cede", name: ["Color Match", "컬러 매치"], modes: { solo: [1, 1] }, fits: ["quiet"],
+    text: ["See a color, then rebuild it from memory. There's a new set every day.", "색을 보고 기억만으로 다시 맞춰요. 매일 새로운 색이 나와요."] }
+];
+const ONE_PHONE = ["articulate", "color-match"];   // no rooms in these two
+const MODE = { coop: ["Co-op", "협동"], teams: ["Teams", "팀전"], solo: ["Free-for-all", "개인전"] };
+const FITS = {
+  new: ["Just met", "처음 만난 사이"], close: ["Close friends", "친한 사이"], family: ["Family", "온 가족"],
+  music: ["Music fans", "음악 팬"], quiet: ["Quiet night", "조용히 놀 때"], mix: ["Korean + English", "한국어 + 영어"]
+};
+
+let F = { n: 0, mode: "", fit: "" }, picked = -1;
+try { F = Object.assign(F, JSON.parse(sessionStorage.getItem("kb.games") || "{}")); } catch (e) {}
+const $ = s => document.querySelector(s);
+const holds = (r, n) => n === MANY ? r[1] >= MANY : n >= r[0] && n <= r[1];
+const modesFor = (g, n) => Object.keys(g.modes).filter(m => !n || holds(g.modes[m], n));
+const match = g => { const m = modesFor(g, F.n); return m.length && (!F.mode || m.includes(F.mode)) && (!F.fit || g.fits.includes(F.fit)); };
+const btn = (k, v, t) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${String(F[k]) === String(v)}">${t}</button>`;
+const span = g => { const r = Object.values(g.modes); return [Math.min(...r.map(x => x[0])), Math.max(...r.map(x => x[1]))]; };
+
+function people(g) {
+  const [a, b] = span(g);
+  if (b === 1) return L(["1 player", "1명"]);
+  return b === 99 ? L([`${a} or more players`, `${a}명 이상`]) : L([`${a} to ${b} players`, `${a}~${b}명`]);
+}
+function card(g, i) {
+  const [a, b] = span(g), ms = modesFor(g, F.n);
+  let pips = ""; for (let n = 1; n <= MANY; n++) pips += `<i class="${n >= a && n <= b ? "on" : ""}${n === F.n ? " me" : ""}">${n === MANY ? "+" : n}</i>`;
+  const app = APP[g.app], phones = ONE_PHONE.includes(g.app) ? L(["One phone", "폰 한 대"]) : L(["One phone or your own", "폰 한 대로도, 각자 폰으로도"]);
+  return `<li id="g${i}" style="--c:${g.c}"${i === picked ? ' class="picked"' : ""}><a class="card" href="/${g.app}/">
+    <h3>${L(g.name)}</h3><p>${L(g.text)}</p>
+    <div class="pips" aria-hidden="true">${pips}</div>
+    <p class="how">${people(g)}${b > 1 ? " · " + ms.map(m => L(MODE[m])).join(", ") : ""}</p>
+    <p class="where">${phones}${app ? " · " + L([`Opens ${app[0]}`, app[1] + "에서 골라요"]) : ""}</p></a></li>`;
+}
+function draw() {
+  document.documentElement.lang = LANG; document.title = L(["Games", "게임"]);
+  $("#h1").textContent = L(["Games", "게임"]);
+  $(".lang").innerHTML = `<button type="button" data-lang="en" lang="en" aria-pressed="${LANG === "en"}">EN</button><button type="button" data-lang="ko" lang="ko" aria-pressed="${LANG === "ko"}">한국어</button>`;
+  let nums = btn("n", 0, L(["Any", "전체"])); for (let n = 1; n <= MANY; n++) nums += btn("n", n, n === MANY ? "13+" : n);
+  const set = (t, cls, body) => `<fieldset><legend>${t}</legend><div class="${cls}">${body}</div></fieldset>`;
+  $("#filters").innerHTML = set(L(["How many people?", "몇 명이에요?"]), "nums", nums)
+    + set(L(["Who's playing?", "누구랑 해요?"]), "chips", btn("fit", "", L(["Anyone", "누구든"])) + Object.keys(FITS).map(k => btn("fit", k, L(FITS[k]))).join(""))
+    + set(L(["How do you want to play?", "어떻게 할까요?"]), "chips", btn("mode", "", L(["Any way", "아무거나"])) + Object.keys(MODE).map(k => btn("mode", k, L(MODE[k]))).join(""));
+  const hit = GAMES.map((g, i) => [g, i]).filter(x => match(x[0]));
+  $("#count").textContent = hit.length === 1 ? L(["1 game fits", "딱 맞는 게임 1개"]) : L([`${hit.length} games fit`, `할 수 있는 게임 ${hit.length}개`]);
+  $("#clear").textContent = L(["Clear", "초기화"]); $("#clear").hidden = !F.n && !F.mode && !F.fit;
+  $("#pick").textContent = L(["Pick one for us", "하나 골라 주세요"]); $("#pick").hidden = hit.length < 2;
+  $("#grid").innerHTML = hit.map(x => card(...x)).join("") || `<li class="none">${L(["No game fits all three. Set one of them back to any.", "세 가지에 다 맞는 게임이 없어요. 조건을 하나 풀어 보세요."])}</li>`;
+  try { sessionStorage.setItem("kb.games", JSON.stringify(F)); } catch (e) {}
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.lang) { LANG = d.lang; try { localStorage.setItem("kb.lang", LANG); } catch (x) {} draw(); $(`[data-lang=${LANG}]`).focus(); }
+  else if (d.k) { F[d.k] = d.k === "n" ? +d.v : d.v; picked = -1; draw(); $(`[data-k="${d.k}"][data-v="${d.v}"]`).focus(); }
+  else if (b.id === "clear") { F = { n: 0, mode: "", fit: "" }; picked = -1; draw(); $('[data-k="n"]').focus(); }
+  else if (b.id === "pick") {
+    const c = GAMES.map((g, i) => i).filter(i => match(GAMES[i]) && i !== picked);
+    picked = c[Math.floor(Math.random() * c.length)]; draw();
+    const el = $("#g" + picked); el.scrollIntoView({ block: "center" }); el.querySelector("a").focus({ preventScroll: true });
+  }
+});
+draw();
+</script>
+</body>
+</html>
